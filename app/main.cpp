@@ -33,8 +33,12 @@ int work(const char* path, Mode mode) {
         std::cout << "valid," << scenario.nodes.size() << ',' << scenario.reaches.size() << ','
             << scenario.cells << ',' << scenario.phases.size() << '\n';
     } else {
-        const auto result = drain::rehearse(scenario);
-        drain::write_report(std::cout, scenario, result);
+        if (drain::is_labeled(scenario)) {
+            drain::write_labeled_report(std::cout, scenario, drain::rehearse_labeled(scenario));
+        } else {
+            const auto result = drain::rehearse(scenario);
+            drain::write_report(std::cout, scenario, result);
+        }
     }
     std::cout.flush();
     return std::cout ? 0 : 1;

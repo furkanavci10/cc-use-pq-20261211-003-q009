@@ -122,4 +122,52 @@ struct Result {
 Result rehearse(const Scenario& scenario);
 void write_report(std::ostream& output, const Scenario& scenario, const Result& result);
 
+// One traced material. label == -1 is the unlabeled bulk; otherwise it indexes
+// Scenario::sources.
+struct LabelInfo {
+    std::string name;
+    Index label;
+    bool active;
+    double injected;
+};
+
+struct LabelReceipt {
+    Index node;
+    std::vector<double> received;
+};
+
+struct LabelLedger {
+    std::string name;
+    Index label;
+    Closure closure;
+    std::vector<double> inventory;
+    std::vector<SiteSeries> series;
+    std::vector<LabelReceipt> receipts;
+};
+
+struct OverlapWindow {
+    Index site;
+    double start;
+    double end;
+    double peak_total;
+    double peak_time;
+    std::vector<double> peak_shares;
+};
+
+// Result of a single joint rehearsal that keeps every declared source apart.
+struct LabeledResult {
+    Result total;
+    std::vector<LabelInfo> labels;
+    std::vector<LabelLedger> ledgers;
+    std::vector<OverlapWindow> overlaps;
+};
+
+// Runs every material on the same time grid and reconciles the shares against
+// the total run. Throws if the source sums do not match the joint totals.
+LabeledResult rehearse_labeled(const Scenario& scenario);
+bool is_labeled(const Scenario& scenario);
+void write_labeled_report(std::ostream& output, const Scenario& scenario,
+                          const LabeledResult& result);
+const char* const bulk_name = "bulk";
+
 } // namespace drain

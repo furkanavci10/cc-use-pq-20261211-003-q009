@@ -38,12 +38,15 @@ struct Initial {
     double first;
     double second;
     double third;
+    Index label = static_cast<Index>(-1);
 };
 
 struct Phase {
     double end;
     std::vector<double> flow;
     std::vector<double> source;
+    // Parallel to source: -1 selects the unlabeled bulk, otherwise a declared source index.
+    std::vector<Index> source_label;
 };
 
 struct Site {
@@ -59,6 +62,7 @@ struct Scenario {
     std::vector<Phase> phases;
     std::vector<Initial> initial;
     std::vector<Site> sites;
+    std::vector<std::string> sources;
     Index cells{};
     double sample_period{};
     double cfl{};
@@ -67,6 +71,7 @@ struct Scenario {
 
 constexpr Index cell_limit = 240000;
 constexpr Index sample_row_limit = 120000;
+constexpr Index source_limit = 16;
 
 Scenario read_scenario(std::istream& source);
 void seal_network(Scenario& scenario);

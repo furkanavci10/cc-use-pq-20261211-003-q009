@@ -13,6 +13,7 @@ ctest --test-dir /tmp/drainage --output-on-failure
 /tmp/drainage/drainage --check examples/commission.drain
 /tmp/drainage/drainage --plan examples/commission.drain
 /tmp/drainage/drainage examples/commission.drain
+/tmp/drainage/drainage examples/tracer.drain
 ```
 
 `--compare` 接两个工况文件。场地的节点、沟渠和监测点顺序必须相同。两个工况采用同一阶段边界、监测点坐标、阈值和观测间隔。网格、流量、弥散、初始浓度、入口供给可以分别设置。比较报告列出两个质量闭合误差、出口最终差额和各阶段累计质量的最大差异。监测点未过阈值显示 `unobserved`。
@@ -27,13 +28,20 @@ ctest --test-dir /tmp/drainage --output-on-failure
 | node | ID、inlet/junction/outlet |
 | reach | ID、起点、终点、网格数、长度 m、截面积 m²、弥散系数 m²/s |
 | site | ID、沟渠 ID、距起点的坐标 m、阈值 |
-| initial | 沟渠 ID、uniform 与浓度，或 patch 与浓度/起点/终点，或 cosine 与基值/振幅/模态 |
+| source | 标记示踪来源 ID（最多 16 个，`bulk` 为保留名） |
+| initial | 沟渠 ID、uniform 与浓度，或 patch 与浓度/起点/终点，或 cosine 与基值/振幅/模态；末尾可带来源 ID |
 | phase | 该阶段末的绝对秒数 |
 | flow | 沟渠 ID、该阶段非负流量 m³/s |
-| supply | 入口 ID、该阶段供给浓度 |
+| supply | 入口 ID、该阶段供给浓度，末尾可带来源 ID |
 | end | 结束一个阶段块 |
 
 每个阶段必须显式为所有沟渠给出流量，并为所有入口给出浓度。每个汇合点须满足水量守恒。未声明初值的沟渠从零浓度开始。patch 的起止允许穿过单元，会按物理范围设置单元平均。单节点单沟渠闭环可做周期台架，其他拓扑由各自的 inlet、junction 与 outlet 角色定义。流量可降为零，沟渠保留原库存及弥散。静态阶段的最短通水时间来自该阶段水力图，未计弥散和上一个阶段已留的示踪质量。
+
+### 来源标记与份额
+
+声明 `source` 后，工况进入来源标记模式：`supply` 与带末尾来源 ID 的 `initial` 把注入或初始质量记到该批次，未带来源 ID 的输入统一计入 `bulk`。保守对流弥散方程对浓度是线性的，程序对每个来源在同一份阶段与观测日历上各推进一次，再把各来源场逐单元叠加为同一次运行的总量；因此每个份额天然非负，且来源之和在构造上等于同一次出口收据、沟内库存与监测点总浓度，对账按 1e-9 相对容差强制校验。不带任何 `source` 声明的工况仍走原有单场总量口径，报告格式不变。
+
+标记模式在常规报告之后追加 `SOURCES`（各来源投放、初始、供给、出口、库存与闭合误差）、`LABEL_INVENTORY`（分沟分来源库存）、`LABEL_RECEIPTS`（分阶段分来源出口收据）、`SOURCE_SAMPLES`（同一观测时刻各来源份额与总量）以及 `OVERLAP`。`OVERLAP` 只收录总量达到站点阈值、但每个标记来源单独都低于阈值的读数段，用于把同一次过阈读数归因到两个批次；段内给出起止时刻、峰值时刻、峰值总量及各来源峰值份额。独立分次运行不会产生这些共享时刻的份额，因此不能替代同一次复核。
 
 ## 模型和结果口径
 

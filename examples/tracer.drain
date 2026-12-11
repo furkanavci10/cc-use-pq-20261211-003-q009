@@ -1,0 +1,38 @@
+drainage 1
+# Two labeled rectangular pulses enter one junction and share the outlet reach.
+# Red leads and blue follows; their fronts meet on the shared reach. A single
+# source reads about 0.6 at the gate (under the 0.75 threshold), and only the
+# overlapping part of the two fronts jointly crosses it. Transit is 20 s on an
+# arm plus 30 s on the shared reach.
+run 0.5 0.4 800000
+node alpha inlet
+node bravo inlet
+node join junction
+node out outlet
+reach armA alpha join 80 20 1 0.001
+reach armB bravo join 60 20 1 0.001
+reach main join out 60 30 1 0.001
+site gate main 15 0.75
+source red
+source blue
+phase 3
+flow armA 1
+flow armB 1
+flow main 2
+supply alpha 1.2 red
+supply bravo 0
+end
+phase 8
+flow armA 1
+flow armB 1
+flow main 2
+supply alpha 1.2 red
+supply bravo 1.2 blue
+end
+phase 75
+flow armA 1
+flow armB 1
+flow main 2
+supply alpha 0
+supply bravo 0
+end

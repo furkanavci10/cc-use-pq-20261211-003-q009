@@ -133,6 +133,7 @@ private:
     Names nodes_;
     Names reaches_;
     Names sites_;
+    Names source_names_;
     Index line_{};
     bool header_{};
     bool control_{};
@@ -144,6 +145,14 @@ private:
 
     double val(const Words& record, Index i) const {
         return number(record[i], line_);
+    }
+
+    Index source_index(const std::string& id) {
+        const auto found = source_names_.find(id);
+        if (found == source_names_.end()) {
+            fail(line_, "unknown tracer source " + id);
+        }
+        return found->second;
     }
 
     void consume(const Words& row) {
@@ -169,11 +178,25 @@ private:
             read_reach(row);
         } else if (key == "site") {
             read_site(row);
+        } else if (key == "source") {
+            read_source(row);
         } else if (key == "initial") {
             read_initial(row);
         } else {
             fail(line_, "unknown directive " + key);
         }
+    }
+
+    void read_source(const Words& row) {
+        require_size(row, 2, line_);
+        if (scenario_.sources.size() == source_limit) {
+            fail(line_, "too many tracer sources");
+        }
+        if (row[1] == "bulk") {
+            fail(line_, "source identifier is reserved for the unlabeled bulk");
+        }
+        insert(source_names_, row[1], scenario_.sources.size(), line_);
+        scenario_.sources.push_back(row[1]);
     }
 
     void read_controls(const Words& row) {
@@ -226,15 +249,29 @@ private:
         if (!initialized_.insert(reach).second) {
             fail(line_, "initial field already declared for this reach");
         }
+        Index label = static_cast<Index>(-1);
+        auto entry = [&](Shape shape, double first, double second, double third) {
+            Initial made{reach, shape, first, second, third, label};
+            scenario_.initial.push_back(made);
+        };
         if (row[2] == "uniform") {
-            require_size(row, 4, line_);
-            scenario_.initial.push_back({reach, Shape::uniform, val(row, 3), 0, 0});
+            if (row.size() == 5) {
+                label = source_index(row[4]);
+            }
+            require_size(row, row.size() == 5 ? 5u : 4u, line_);
+            entry(Shape::uniform, val(row, 3), 0, 0);
         } else if (row[2] == "patch") {
-            require_size(row, 6, line_);
-            scenario_.initial.push_back({reach, Shape::patch, val(row, 3), val(row, 4), val(row, 5)});
+            if (row.size() == 7) {
+                label = source_index(row[6]);
+            }
+            require_size(row, row.size() == 7 ? 7u : 6u, line_);
+            entry(Shape::patch, val(row, 3), val(row, 4), val(row, 5));
         } else if (row[2] == "cosine") {
-            require_size(row, 6, line_);
-            scenario_.initial.push_back({reach, Shape::cosine, val(row, 3), val(row, 4), val(row, 5)});
+            if (row.size() == 7) {
+                label = source_index(row[6]);
+            }
+            require_size(row, row.size() == 7 ? 7u : 6u, line_);
+            entry(Shape::cosine, val(row, 3), val(row, 4), val(row, 5));
         } else {
             fail(line_, "unknown initial shape " + row[2]);
         }
@@ -248,7 +285,8 @@ private:
         const auto reach_count = scenario_.reaches.size();
         const auto node_count = scenario_.nodes.size();
         scenario_.phases.push_back({val(row, 1), std::vector<double>(reach_count),
-                                    std::vector<double>(node_count)});
+                                    std::vector<double>(node_count),
+                                    std::vector<Index>(node_count, static_cast<Index>(-1))});
         flows_.assign(reach_count, false);
         supplies_.assign(node_count, false);
         open_ = true;
@@ -277,13 +315,17 @@ private:
             flows_[reach] = true;
             phase.flow[reach] = val(row, 2);
         } else if (key == "supply") {
-            require_size(row, 3, line_);
+            if (row.size() != 3 && row.size() != 4) {
+                fail(line_, "supply has the wrong number of fields");
+            }
             const auto inlet = resolve(nodes_, row[1], line_);
             if (scenario_.nodes[inlet].role != Role::inlet || supplies_[inlet]) {
                 fail(line_, "supply must name a unique inlet");
             }
             supplies_[inlet] = true;
             phase.source[inlet] = val(row, 2);
+            phase.source_label[inlet] = row.size() == 4 ? source_index(row[3])
+                                                        : static_cast<Index>(-1);
         } else {
             fail(line_, "expected flow, supply or end inside phase");
         }

@@ -68,6 +68,9 @@ void require_comparable(const Scenario& a, const Scenario& b) {
     if (a.sample_period != b.sample_period || a.phases.size() != b.phases.size()) {
         throw ConfigError("comparison requires a common observation calendar");
     }
+    if (a.sources != b.sources) {
+        throw ConfigError("comparison requires the same declared tracer sources");
+    }
     for (Index i = 0; i < a.phases.size(); ++i) {
         if (a.phases[i].end != b.phases[i].end) {
             throw ConfigError("comparison requires identical phase boundaries");

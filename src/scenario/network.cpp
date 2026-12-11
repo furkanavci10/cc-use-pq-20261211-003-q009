@@ -93,6 +93,13 @@ void validate_phases(const Scenario& s) {
             const auto c = phase.source[i];
             need(valid(c, 0, 1e5) && (node.role == Role::inlet || c == 0),
                  "invalid source concentration at " + node.id);
+            if (!phase.source_label.empty()) {
+                need(phase.source_label.size() == s.nodes.size(),
+                     "phase source labels do not match topology");
+                const auto label = phase.source_label[i];
+                need(label == static_cast<Index>(-1) || label < s.sources.size(),
+                     "supply at " + node.id + " names an undeclared tracer source");
+            }
         }
         previous = phase.end;
     }
@@ -118,6 +125,8 @@ void validate_series(const Scenario& s) {
     for (const auto& init : s.initial) {
         need(init.reach < s.reaches.size() && seeded.insert(init.reach).second,
              "invalid or duplicate initial reach");
+        need(init.label == static_cast<Index>(-1) || init.label < s.sources.size(),
+             "initial profile names an undeclared tracer source");
         const auto& reach = s.reaches[init.reach];
         if (init.shape == Shape::uniform) {
             need(valid(init.first, 0, 1e5), "invalid uniform concentration");
